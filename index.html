@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Car Race Game with Levels</title>
+<style>
+  body {
+    margin: 0;
+    background: #333;
+    font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    color: white;
+  }
+  #controls {
+    margin-bottom: 10px;
+  }
+  #gameArea {
+    position: relative;
+    width: 300px;
+    height: 500px;
+    background: gray;
+    overflow: hidden;
+    border: 3px solid #555;
+    border-radius: 10px;
+  }
+  .roadLine {
+    position: absolute;
+    width: 10px;
+    height: 80px;
+    background: white;
+    left: 145px;
+    border-radius: 5px;
+  }
+  #playerCar {
+    position: absolute;
+    width: 50px;
+    height: 100px;
+    bottom: 20px;
+    left: 125px;
+    background: red;
+    border-radius: 10px;
+    z-index: 10;
+  }
+  .enemyCar {
+    position: absolute;
+    width: 50px;
+    height: 100px;
+    background: blue;
+    border-radius: 10px;
+  }
+  #score {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    color: white;
+    font-size: 18px;
+    font-weight: bold;
+    z-index: 20;
+  }
+  #gameOverScreen {
+    display: none;
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.8);
+    color: white;
+    font-size: 24px;
+    font-weight: bold;
+    text-align: center;
+    padding-top: 200px;
+    z-index: 30;
+  }
+  #startBtn {
+    padding: 10px 20px;
+    font-size: 18px;
+    cursor: pointer;
+    border: none;
+    border-radius: 5px;
+    background: #0f0;
+    color: #000;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<div id="controls">
+  <label for="levelSelect">Select Level: </label>
+  <select id="levelSelect">
+    <option value="1">Easy</option>
+    <option value="2" selected>Medium</option>
+    <option value="3">Hard</option>
+  </select>
+  <button id="startBtn">Start Game</button>
+</div>
+
+<div id="gameArea">
+  <div id="score">Score: 0</div>
+  <div id="playerCar"></div>
+  <div id="gameOverScreen">
+    Game Over!<br />
+    Click Start to play again.
+  </div>
+</div>
+
+<script>
+  const gameArea = document.getElementById('gameArea');
+  const playerCar = document.getElementById('playerCar');
+  const scoreDisplay = document.getElementById('score');
+  const gameOverScreen = document.getElementById('gameOverScreen');
+  const startBtn = document.getElementById('startBtn');
+  const levelSelect = document.getElementById('levelSelect');
+
+  let gameSpeed;
+  let enemyCount;
+  let enemySpacing;
+
+  let score = 0;
+  let animationId;
+
+  let player = {
+    x: 125,
+    y: 380,
+    width: 50,
+    height: 100,
+    speed: 7,
+    movingLeft: false,
+    movingRight: false
+  };
+
+  const roadLines = [];
+  const enemies = [];
+
+  function setLevelSettings(level) {
+    switch(level) {
+      case '1': // Easy
+        gameSpeed = 3;
+        enemyCount = 2;
+        enemySpacing = 400; // larger spacing
+        break;
+      case '2': // Medium
+        gameSpeed = 5;
+        enemyCount = 3;
+        enemySpacing = 300;
+        break;
+      case '3': // Hard
+        gameSpeed = 7;
+        enemyCount = 4;
+        enemySpacing = 200; // closer enemies
+        break;
+      default:
+        gameSpeed = 5;
+        enemyCount = 3;
+        enemySpacing = 300;
+    }
+  }
+
+  function init() {
+    // Clear previous enemies & road lines if any
+    roadLines.forEach(line => gameArea.removeChild(line));
+    enemies.forEach(enemy => gameArea.removeChild(enemy));
+    roadLines.length = 0;
+    enemies.length = 0;
+
+    // Reset player position and score
+    player.x = 125;
+    player.y = 380;
+    player.movingLeft = false;
+    player.movingRight = false;
+    score = 0;
+    scoreDisplay.textContent = 'Score: 0';
+
+    // Set level settings
+    setLevelSettings(levelSelect.value);
+
+    // Create road lines
+    for(let i = 0; i < 5; i++) {
+      const line = document.createElement('div');
+      line.classList.add('roadLine');
+      line.style.top = (i * 100) + 'px';
+      gameArea.appendChild(line);
+      roadLines.push(line);
+    }
+
+    // Create enemy cars with vertical spacing according to level
+    for(let i = 0; i < enemyCount; i++) {
+      createEnemy(i);
+    }
+
+    playerCar.style.left = player.x + 'px';
+
+    gameOverScreen.style.display = 'none';
+    startBtn.disabled = true;  // disable start while game running
+
+    // Start the game loop
+    gameLoop();
+  }
+
+  function createEnemy(index) {
+    const enemy = document.createElement('div');
+    enemy.classList.add('enemyCar');
+    enemy.style.top = (-enemySpacing * index - 120) + 'px'; // spread enemies vertically
+    enemy.style.left = (Math.floor(Math.random() * 5) * 60 + 40) + 'px';
+    gameArea.appendChild(enemy);
+    enemies.push(enemy);
+  }
+
+  function moveRoadLines() {
+    roadLines.forEach(line => {
+      let top = parseInt(line.style.top);
+      top += gameSpeed;
+      if(top >= 500) top = -80;
+      line.style.top = top + 'px';
+    });
+  }
+
+  function moveEnemies() {
+    enemies.forEach((enemy) => {
+      let top = parseInt(enemy.style.top);
+      top += gameSpeed;
+      if(top > 500) {
+        top = -enemySpacing * (enemies.indexOf(enemy)) - 120;
+        enemy.style.left = (Math.floor(Math.random() * 5) * 60 + 40) + 'px';
+        score++;
+        scoreDisplay.textContent = 'Score: ' + score;
+      }
+      enemy.style.top = top + 'px';
+
+      // Check collision
+      if(collision(playerCar, enemy)) {
+        endGame();
+      }
+    });
+  }
+
+  function collision(rect1, rect2) {
+    const r1 = rect1.getBoundingClientRect();
+    const r2 = rect2.getBoundingClientRect();
+
+    return !(
+      r1.bottom < r2.top ||
+      r1.top > r2.bottom ||
+      r1.right < r2.left ||
+      r1.left > r2.right
+    );
+  }
+
+  function gameLoop() {
+    moveRoadLines();
+    moveEnemies();
+
+    if(player.movingLeft && player.x > 0) {
+      player.x -= player.speed;
+    }
+    if(player.movingRight && player.x < (gameArea.clientWidth - player.width)) {
+      player.x += player.speed;
+    }
+    playerCar.style.left = player.x + 'px';
+
+    animationId = requestAnimationFrame(gameLoop);
+  }
+
+  function endGame() {
+    cancelAnimationFrame(animationId);
+    gameOverScreen.style.display = 'block';
+    startBtn.disabled = false; // enable start button
+  }
+
+  // Controls
+  window.addEventListener('keydown', e => {
+    if(e.key === 'ArrowLeft') player.movingLeft = true;
+    if(e.key === 'ArrowRight') player.movingRight = true;
+  });
+  window.addEventListener('keyup', e => {
+    if(e.key === 'ArrowLeft') player.movingLeft = false;
+    if(e.key === 'ArrowRight') player.movingRight = false;
+  });
+
+  // Start button click
+  startBtn.addEventListener('click', () => {
+    init();
+  });
+
+  // Disable game controls before starting
+  player.movingLeft = false;
+  player.movingRight = false;
+
+  // Show initial message and disable start initially until clicked
+  gameOverScreen.textContent = 'Select level and click Start to play!';
+  startBtn.disabled = false;
+
+</script>
+
+</body>
+</html>
